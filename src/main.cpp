@@ -5,6 +5,7 @@
 #include <ostream>
 #include <stdexcept>
 #include <thread>
+#include <tuple>
 #include "../include/prayer_timings.h"
 #include "../include/utils.h"
 #include "../include/waybar.h"
@@ -103,30 +104,34 @@ int main(const int argc, char* argv[]) {
   std::thread t(updateWorker, true);
   t.detach();
 
+  // Recompute from the wall clock on every tick, so that suspend/resume cannot
+  // make the countdown drift.
+  int prevIdx = -1;
+  time_t prevTarget = 0;
+
   while (true) {
-    pair<int, int> p;
+    int idx, diff;
+    string tooltip;
     {
       std::lock_guard lock(dataMutex);
-      p = getNextPrayer(prayerTimings);
+      std::tie(idx, diff) = getNextPrayer(prayerTimings);
+      tooltip = waybarTooltip;
     }
+    const time_t now = time(nullptr);
 
-    int nextPrayIdx = p.first;
-    int diff = p.second;
-
-    while (diff > 0) {
-      string waybarText = names[nextPrayIdx] + " " + seconds_to_HMS(diff);
-      pipeToWayBar(waybarText, waybarTooltip);
-      diff--;
-      this_thread::sleep_for(1s);
-    }
-
-    if (nextPrayIdx != 1) {
-      if (send_prayer_notification(names[nextPrayIdx])) {
+    // The next prayer changed: announce the previous one, unless it passed
+    // long ago (e.g. while suspended). Index 1 is Sunrise.
+    if (prevIdx != -1 && idx != prevIdx && prevIdx != 1 &&
+        now - prevTarget >= -2 && now - prevTarget < 60) {
+      if (send_prayer_notification(names[prevIdx])) {
         cerr << ErrorInRed << "Failed to send notification!" << endl;
       }
       runScript(onAdhanScript);
     }
 
+    pipeToWayBar(names[idx] + " " + seconds_to_HMS(diff), tooltip);
+    prevIdx = idx;
+    prevTarget = now + diff;
     this_thread::sleep_for(1s);
   }
 }

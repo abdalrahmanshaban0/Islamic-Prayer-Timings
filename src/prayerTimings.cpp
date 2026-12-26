@@ -252,11 +252,20 @@ int getTimings(std::vector<std::string>& timings, std::string& hdate) {
   return 0;
 }
 
+static int today() {
+  const time_t now = time(nullptr);
+  return localtime(&now)->tm_yday;
+}
+
+// Day of the last successful fetch
+static int fetchedDay = -1;
+
 void updateWorker(const bool daemon) {
   while (true) {
-    if (daemon) {
-      const int sleepDuration = secondsUntilMidnight();
-      std::this_thread::sleep_for(std::chrono::seconds(sleepDuration + 1));
+    // Poll the date instead of sleeping until midnight: sleep_for does not
+    // advance during suspend.
+    while (daemon && fetchedDay == today()) {
+      std::this_thread::sleep_for(std::chrono::seconds(30));
     }
 
     std::vector<std::string> newTimings;
@@ -266,11 +275,13 @@ void updateWorker(const bool daemon) {
 
     if (const int result = getTimings(newTimings, newHijri); result == 0) {
       std::lock_guard lock(dataMutex);
+      fetchedDay = today();
       prayerTimings = std::move(newTimings);
       const string hijriDate = std::move(newHijri);
       waybarTooltip = formatTooltip(prayerTimings, hijriDate, names, hour24);
     } else {
       cerr << "Failed to update timings (error code " << result << ")\n";
+      std::unique_lock lock(dataMutex);
       if (const int chk = loadCachedTimings()) {
         if (chk == 2) {
           cerr << "No cached timings\n";
@@ -282,6 +293,7 @@ void updateWorker(const bool daemon) {
         waybarTooltip = formatTooltip(prayerTimings, "NULL", names, hour24);
         if (!daemon) return;
       }
+      lock.unlock();
       // Error getting timings (mostly no Internet connection)
       updated = false;
       cerr << "Retrying in 10 minutes..." << endl;

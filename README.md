@@ -83,3 +83,14 @@ If more than one location is set, this is the order used:
 > **Note:** the default config includes coordinates, so `city` and `country` are ignored until you remove the `latitude` and `longitude` keys. To use a city instead, delete those two keys from the config.
 
 If only one of `latitude` or `longitude` is set in the config, the program exits with an error.
+
+## DankMaterialShell bar widget
+Install `islamic-prayer-timings` first (AUR or build from source), then:
+```shell
+# DMS 1.x uses ~/.config/DankMaterialShell instead of ~/.config/dms
+mkdir -p ~/.config/dms/plugins
+cp -r dms ~/.config/dms/plugins/islamicPrayerTimings
+```
+In DMS Settings → Plugins, scan for plugins and enable **Islamic Prayer Timings**, then add it to the bar in the DankBar widget settings. The plugin starts the daemon itself, so don't run a second one (e.g. from Waybar), or you will get duplicate notifications.
+
+`hour24` and `onAdhan` are still set in `~/.config/IslamicPrayerTimings/config`.

@@ -1,0 +1,14 @@
+{
+  "id": "islamicPrayerTimings",
+  "name": "Islamic Prayer Timings",
+  "description": "Next prayer countdown, daily timings and Hijri date",
+  "version": "1.0.0",
+  "author": "abdalrahmanshaban0",
+  "icon": "mosque",
+  "type": "composite",
+  "capabilities": ["daemon", "dankbar-widget"],
+  "components": { "daemon": "./Daemon.qml", "widget": "./Widget.qml" },
+  "settings": "./Settings.qml",
+  "requires": ["islamic-prayer-timings"],
+  "permissions": ["settings_read", "settings_write", "process"]
+}
